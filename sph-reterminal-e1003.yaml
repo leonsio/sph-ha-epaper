@@ -13,8 +13,6 @@ substitutions:
   # Raeume ohne steuerbare entities bleiben ausgeblendet.
   child_name: maxim
   child_short: mk
-  school_class: 7n
-  kfg_substitution_entity: sensor.vertretungsplan_${school_class}_json
   maxim_phone_battery_entity: sensor.maxim_phone_battery
   maxim_calendar_entity: sensor.epaper_maxim_termine
   maxim_keep_awake: "true"  # NUR Maxim-Uebersicht bleibt fuer Uhrzeit/Countdown jede Minute wach.
