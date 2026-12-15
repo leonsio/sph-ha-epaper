@@ -210,8 +210,8 @@ text_sensor:
     then:
     - lambda: id(dirty_pages) |= (1U << 3) | (1U << 2);
 - platform: homeassistant
-  id: kfg_substitution_json
-  entity_id: ${kfg_substitution_entity}
+  id: sph_substitution_json
+  entity_id: sensor.vertretungsplan_${child_name}_${child_short}_json
   attribute: json
   internal: true
   on_value:

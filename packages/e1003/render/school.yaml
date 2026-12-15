@@ -176,8 +176,8 @@
     const std::string school_week=week_for(monday);
     grid_mark("Schulwoche ausgewählt");
   
-    // KFG substitution profile and teacher mapping used by the Lovelace card.
-    auto subdoc=parse_payload(id(kfg_substitution_json).state);
+    // SPH substitutions and the school teacher-name directory.
+    auto subdoc=parse_payload(id(sph_substitution_json).state);
     auto teachers=parse_payload(id(kfg_teachers).state);
     auto learning_doc=parse_payload(id(epaper_learning_groups_json).state);
     auto teacher_name=[&](std::string raw){
@@ -202,86 +202,7 @@
       for(auto item:subjects)if(upper(code)==item.first)return std::string(item.second);
       return code;
     };
-    auto change_label=[&](std::string art){
-      const std::pair<const char*,const char*> labels[]={{"Betr","Betreuung"},{"Vertr","Vertretung"},{"Entf","Entfall"},{"Taus","Tausch"},{"Freis","Freistunde"},{"Raum","Raumänderung"},{"Statt-Vertretung","Statt-Vertretung"},{"Paus","Pausenaufsicht"},{"SES","Sonderunterricht"},{"Vtr. ohne Lehrer","Vertretung ohne Lehrer"}};
-      for(auto item:labels)if(art==item.first)return std::string(item.second);
-      return art;
-    };
-    int64_t reference=parse_day(value(subdoc["today"]));if(reference<0)reference=today;
-    int refyear=esphome::ESPTime::from_epoch_utc(reference*86400).year;
-    auto kfg_day=[&](std::string s){
-      int64_t direct=parse_day(s);if(direct>=0)return direct;
-      int d=0,m=0,y=0;int count=sscanf(s.c_str(),"%d.%d.%d",&d,&m,&y);
-      if(count<2||m<1||m>12||d<1||d>31)return int64_t(-1);
-      if(count==3&&y>0)return civil(y<100?2000+y:y,m,d);
-      int64_t best=civil(refyear,m,d);
-      for(int yr:{refyear-1,refyear+1}){int64_t candidate=civil(yr,m,d);if(std::abs(candidate-reference)<std::abs(best-reference))best=candidate;}
-      return best;
-    };
-    auto substitution_day=[&](int64_t target)->JsonObject{
-      if(!subdoc["weeks"].is<JsonArray>())return JsonObject();
-      JsonArray weeks=subdoc["weeks"].as<JsonArray>();
-      for(JsonObject week:weeks){
-        if(!week["days"].is<JsonArray>())continue;
-        JsonArray week_days=week["days"].as<JsonArray>();
-        for(JsonObject day:week_days)if(kfg_day(value(day["date"]))==target)return day;
-      }
-      return JsonObject();
-    };
-    auto entry_period=[&](JsonObject entry,int period){
-      if(entry["stunden"].is<JsonArray>()){JsonArray periods=entry["stunden"].as<JsonArray>();for(JsonVariant v:periods)if(atoi(value(v).c_str())==period)return true;}
-      std::string raw=value(entry["stunde"]);if(raw.empty()&&entry["stunden"].is<const char*>())raw=value(entry["stunden"]);
-      int nums[8],n=0,current=-1;
-      for(char c:raw){if(std::isdigit(static_cast<unsigned char>(c))){if(current<0)current=0;current=current*10+(c-'0');}else if(current>=0){if(n<8)nums[n++]=current;current=-1;}}
-      if(current>=0&&n<8)nums[n++]=current;
-      if(n==2&&raw.find_first_of("-–—")!=std::string::npos){int a=std::min(nums[0],nums[1]),b=std::max(nums[0],nums[1]);return period>=a&&period<=b;}
-      for(int i=0;i<n;i++)if(nums[i]==period)return true;
-      return n==0;
-    };
-    auto entry_class_matches=[&](JsonObject entry){
-      std::string classes=value(entry["klasse"]);if(classes.empty())return true;
-      const std::string wanted=upper("${school_class}");
-      std::string token;
-      auto matches=[&](){return !token.empty()&&upper(token)==wanted;};
-      for(char c:classes){
-        if(c==','||c==';'||c=='/'||c=='|'){if(matches())return true;token.clear();}
-        else if(!std::isspace(static_cast<unsigned char>(c)))token+=c;
-      }
-      return matches();
-    };
-    auto entry_subject_matches=[&](JsonObject entry,JsonObject raw){
-      std::string original=value(entry["fach_original"]);if(original.empty())original=value(entry["fach_alt"]);if(original.empty())original=value(entry["subject_original"]);
-      std::string current=value(entry["fach"]);if(current.empty())current=value(entry["subject"]);
-      const std::string lesson_code=upper(value(raw["subject"]));
-      const std::string lesson_name=upper(value(raw["fach"]));
-      // KFG entries normally contain the original subject code. Prefer it;
-      // only fall back to the current subject when no original code exists.
-      std::string candidate=!original.empty()?original:current;
-      if(candidate.empty())return false;
-      const std::string wanted=upper(candidate);
-      return (!lesson_code.empty()&&wanted==lesson_code)||(!lesson_name.empty()&&wanted==lesson_name);
-    };
-    auto find_entry=[&](JsonObject raw,int64_t date)->JsonObject{
-      JsonObject day=substitution_day(date);if(day.isNull()||!day["entries"].is<JsonArray>())return JsonObject();
-      JsonArray entries=day["entries"].as<JsonArray>();
-      const int first_period=atoi(value(raw["index"]).c_str());
-      const int duration=std::max(1,atoi(value(raw["duration"]).c_str()));
-      for(JsonObject entry:entries){
-        if(!entry_class_matches(entry))continue;
-        bool overlaps=false;
-        for(int period=first_period;period<first_period+duration;period++)if(entry_period(entry,period)){overlaps=true;break;}
-        if(!overlaps)continue;
-        // Never apply a substitution from another subject merely because it is
-        // the only entry in the same period. This prevents e.g. RKA/Entfall
-        // from being attached to ETH on 22.09.
-        if(!entry_subject_matches(entry,raw))continue;
-        ESP_LOGD("timetable_match","KFG-Zuordnung: %s Std %d-%d Fach %s -> %s / %s",
-                 date_string(date).c_str(),first_period,first_period+duration-1,
-                 value(raw["subject"]).c_str(),value(entry["art"]).c_str(),value(entry["vertreter"]).c_str());
-        return entry;
-      }
-      return JsonObject();
-    };
+    const std::string child_class=value(subdoc["klasse"]);
     // SPH Lerngruppen: Arbeiten/Klausuren/Lernkontrollen werden direkt dem
     // passenden Unterrichtsblock zugeordnet. Matching: Datum + Stunden + Fach.
     auto subject_key=[&](std::string raw){
@@ -352,7 +273,7 @@
         for(int off=0;off<duration&&index+off<=8;off++){slot_start[index+off]=int(std::lround(start+length*off));slot_end[index+off]=int(std::lround(start+length*(off+1)));}
       }
     }
-    grid_mark("KFG-Daten und Stundenzeiten vorbereitet");
+    grid_mark("SPH-Daten und Stundenzeiten vorbereitet");
   
     // Geometry mirrors sph-stundenplan-grid-card: grey header/period column,
     // five equal weekday columns and eight periods. Calendar week and A/B school
@@ -417,16 +338,20 @@
       std::string subject=value(raw["fach"]);if(subject.empty())subject=subject_name(value(raw["subject"]));if(subject.empty())subject="Unterricht";
       std::string teacher=teacher_name(value(raw["teacher"]));std::string room=value(raw["room"]);
       std::string original_subject,change,control_art;bool cancelled=false;
-      JsonObject entry=find_entry(raw,date);
+      JsonObject day=sph_day(subdoc.as<JsonVariant>(),date_string(date));
+      JsonObject entry=sph_lesson_entry(day,raw,child_class);
       if(!entry.isNull()){
-        std::string art=change_label(value(entry["art"]));if(art.empty())art=value(entry["art_lang"]);if(art.empty())art="Vertretung";
-        cancelled=(entry["entfall"]|false)||art=="Entfall"||art=="Freistunde";
+        std::string art=sph_label(entry);
+        cancelled=sph_cancelled(entry,art);
         std::string new_code=value(entry["fach"]);if(new_code.empty())new_code=value(entry["subject"]);if(new_code.empty())new_code=value(raw["subject"]);
         std::string old_code=value(entry["fach_original"]);if(old_code.empty())old_code=value(entry["fach_alt"]);if(old_code.empty())old_code=value(entry["subject_original"]);if(old_code.empty())old_code=value(raw["subject"]);
         const bool changed_subject=!cancelled&&!new_code.empty()&&!old_code.empty()&&upper(new_code)!=upper(old_code);
-        if(!cancelled&&!new_code.empty())subject=subject_name(new_code);
+        if(!cancelled&&!new_code.empty()){
+          subject=value(entry["fach_lang"]);
+          if(subject.empty())subject=subject_name(new_code);
+        }
         if(changed_subject){original_subject=subject_name(old_code);change="Fachwechsel";}else change=art;
-        std::string repl=value(entry["vertreter"]);if(repl.empty())repl=value(entry["lehrer_nach"]);if(repl.empty())repl=value(entry["lehrer"]);if(repl.empty())repl=value(entry["teacher"]);
+        std::string repl=sph_teacher(entry);
         if(!repl.empty())teacher=teacher_name(repl);
         std::string new_room=value(entry["raum"]);if(new_room.empty())new_room=value(entry["room"]);if(!new_room.empty())room=new_room;
       }
@@ -492,7 +417,7 @@
         }
       }
     }
-    grid_mark("Unterricht, KFG-Änderungen und Leistungskontrollen gezeichnet");
+    grid_mark("Unterricht, SPH-Änderungen und Leistungskontrollen gezeichnet");
     ESP_LOGI("timetable_timing","ENDE KFG-Stundenplan: %u ms gesamt",(unsigned)(millis()-grid_t0));
     return;
   }
@@ -568,47 +493,49 @@
     if(rows.empty())empty("Keine unerledigten Hausaufgaben.");render_rows(false);return;
   }
   if(id(current_page)==4){
-    heading("KFG Vertretungsplan · Klasse ${school_class}","Veröffentlichte Tage ab heute · Entfall dunkel, Vertretung mittel, sonstige Änderungen hell");
     if(!now.is_valid()){empty("Uhrzeit wird synchronisiert ...");return;}
-    auto doc=parse_payload(id(kfg_substitution_json).state);
-    if(!doc["weeks"].is<JsonArray>()){empty("KFG-Daten fehlen: ${kfg_substitution_entity} / Attribut json");return;}
-    auto teachers=parse_payload(id(kfg_teachers).state);
-    auto upper=[](std::string s){for(char&c:s)c=std::toupper(static_cast<unsigned char>(c));
-      for(auto p:{std::pair<const char*,const char*>("ä","Ä"),{"ö","Ö"},{"ü","Ü"},{"ß","SS"}}){size_t at=0;while((at=s.find(p.first,at))!=std::string::npos){s.replace(at,strlen(p.first),p.second);at+=strlen(p.second);}}return s;};
-    auto teacher=[&](std::string s){std::string name=value(teachers[s]);if(name.empty())for(JsonPair p:teachers.as<JsonObject>())if(upper(p.key().c_str())==upper(s)){name=value(p.value());break;}return name.empty()?s:name+" ("+s+")";};
-    auto subject_name=[&](std::string s){const std::pair<const char*,const char*> subjects[]={{"E","Englisch"},{"E1","Englisch"},{"E2","Englisch"},{"D","Deutsch"},{"M","Mathematik"},{"SP","Sport"},{"BIO","Biologie"},{"CH","Chemie"},{"F","Französisch"},{"F2","Französisch"},{"L","Latein"},{"L1","Latein"},{"L2","Latein"},{"GE","Geschichte"},{"PW","Politik und Wirtschaft"},{"GR","Griechisch"},{"ETH","Ethik"},{"REV","Evangelische Religion"},{"RKA","Katholische Religion"},{"KU","Kunst"},{"PH","Physik"},{"MUS","Musik"},{"MU","Musik"},{"DSP","Darstellendes Spiel"}};for(auto p:subjects)if(upper(s)==p.first)return std::string(p.second);return s;};
-    auto label=[](std::string s){const std::pair<const char*,const char*> labels[]={{"Betr","Betreuung"},{"Vertr","Vertretung"},{"Entf","Entfall"},{"Taus","Tausch"},{"Freis","Freistunde"},{"Raum","Raumänderung"},{"Paus","Pausenaufsicht"},{"SES","Sonderunterricht"},{"Vtr. ohne Lehrer","Vertretung ohne Lehrer"}};for(auto p:labels)if(s==p.first)return std::string(p.second);return s;};
-    // KFG provides DD.MM. dates. Infer the year nearest generated/today to handle December/January.
-    int64_t reference=parse_day(value(doc["today"]));if(reference<0)reference=today;
-    int refyear=esphome::ESPTime::from_epoch_utc(reference*86400).year;
-    auto kfg_day=[&](std::string s){int64_t direct=parse_day(s);if(direct>=0)return direct;int d=0,m=0,y=0;int count=sscanf(s.c_str(),"%d.%d.%d",&d,&m,&y);if(count<2||m<1||m>12||d<1||d>31)return int64_t(-1);if(count==3&&y>0)return civil(y<100?2000+y:y,m,d);int64_t best=civil(refyear,m,d);for(int yr:{refyear-1,refyear+1}){int64_t candidate=civil(yr,m,d);if(std::abs(candidate-reference)<std::abs(best-reference))best=candidate;}return best;};
-    struct Day{int64_t date;JsonObject day;std::string week;};std::vector<Day> days;
-    JsonArray published_weeks=doc["weeks"].as<JsonArray>();
-    for(JsonObject week:published_weeks){JsonArray published_days=week["days"].as<JsonArray>();for(JsonObject day:published_days){int64_t d=kfg_day(value(day["date"]));if(d>=today)days.push_back({d,day,value(week["week_type"])});}}
-    std::stable_sort(days.begin(),days.end(),[](const Day&a,const Day&b){return a.date<b.date;});
-    // Flatten nested news arrays/objects iteratively; never discard published daily notices.
-    auto news_text=[&](JsonVariant input){std::string out;std::vector<JsonVariant> pending{input};while(!pending.empty()){auto v=pending.back();pending.pop_back();if(v.is<JsonArray>()){auto a=v.as<JsonArray>();for(int i=int(a.size())-1;i>=0;i--)pending.push_back(a[i]);}else if(v.is<JsonObject>()){for(JsonPair pair:v.as<JsonObject>())pending.push_back(pair.value());}else{std::string s=value(v);if(!s.empty())out+=(out.empty()?"":" · ")+s;}}return out;};
-    for(auto&d:days){std::string title=value(d.day["weekday"])+" "+short_date(d.date)+" · "+d.week;
-      JsonVariant news_input=d.day["news"];
-      if(news_input.is<JsonArray>()){
-        JsonArray notices=news_input.as<JsonArray>();
-        for(JsonVariant notice:notices){
-          std::string news=news_text(notice);if(!news.empty())rows.push_back({title,"Nachricht des Tages",news,LIGHT});
-        }
-      }else{
-        std::string news=news_text(news_input);if(!news.empty())rows.push_back({title,"Nachricht des Tages",news,LIGHT});
-      }
-      int n=0;JsonArray entries=d.day["entries"].as<JsonArray>();for(JsonObject e:entries){
-        std::string art=label(value(e["art"]));bool cancelled=art=="Entfall"||art=="Freistunde"||(e["entfall"]|false);
-        std::string subject=subject_name(value(e["fach"])),oldsubject=subject_name(value(e["fach_original"]));if(oldsubject.empty())oldsubject=subject_name(value(e["fach_alt"]));
-        if(!oldsubject.empty()&&oldsubject!=subject)subject=oldsubject+" -> "+subject;
-        std::string body="Lehrer: "+teacher(value(e["lehrer_original"]))+" · Vertretung: "+teacher(value(e["vertreter"]))+" · Raum: "+value(e["raum"]);
-        std::string note=value(e["hinweis"]);if(!note.empty())body+=" · "+note;
-        rows.push_back({title,"Stunde "+value(e["stunde"])+" · "+subject+" · "+art,body,cancelled?DARK:(art=="Vertretung"?MID:LIGHT),false});n++;
-      }
-      if(!n)rows.push_back({title,"Keine Vertretungen","Für diesen veröffentlichten Tag sind keine Änderungen gemeldet.",LIGHT});
+    auto doc=parse_payload(id(sph_substitution_json).state);
+    const std::string child_class=value(doc["klasse"]);
+    heading("Vertretungsplan"+(child_class.empty()?"":" · Klasse "+child_class),
+            "Veröffentlichte Tage ab heute · Entfall dunkel, Vertretung mittel, sonstige Änderungen hell");
+    if(!doc["tage"].is<JsonArray>()){empty("SPH-Vertretungsplandaten fehlen oder sind ungültig.");return;}
+    struct Day{int64_t date;JsonObject data;};
+    std::vector<Day> days;
+    for(JsonObject day:doc["tage"].as<JsonArray>()){
+      const int64_t date=parse_day(value(day["datum"]));
+      if(date>=today)days.push_back({date,day});
     }
-    if(days.empty())empty("Noch kein aktueller oder zukünftiger KFG-Plantag veröffentlicht.");
+    std::stable_sort(days.begin(),days.end(),[](const Day&a,const Day&b){return a.date<b.date;});
+    for(auto& day:days){
+      std::string title=value(day.data["wochentag"])+" "+short_date(day.date);
+      std::string week=value(day.data["woche"]);
+      if(!week.empty())title+=" · "+week;
+      for(JsonVariant notice:day.data["hinweise"].as<JsonArray>()){
+        std::string message=value(notice);
+        if(!message.empty())rows.push_back({title,"Nachricht des Tages",message,LIGHT});
+      }
+      int count=0;
+      for(JsonObject entry:day.data["eintraege"].as<JsonArray>()){
+        if(!sph_class_matches(entry,child_class))continue;
+        std::string art=sph_label(entry),subject=value(entry["fach_lang"]);
+        if(subject.empty())subject=value(entry["fach"]);
+        std::string original=value(entry["fach_alt"]);
+        if(!original.empty()&&original!=value(entry["fach"]))subject=original+" → "+subject;
+        std::string meta="Stunde "+value(entry["stunde"])+" · "+subject+" · "+art;
+        std::string body;
+        auto detail=[&](const std::string& label,const std::string& content){
+          if(!content.empty())body+=(body.empty()?"":" · ")+label+content;
+        };
+        detail("Lehrer: ",value(entry["lehrer"]));
+        detail("Vertretung: ",value(entry["vertreter"]));
+        detail("Raum: ",value(entry["raum"]));
+        detail("",value(entry["hinweis"]));
+        rows.push_back({title,meta,body,sph_cancelled(entry,art)?DARK:(art=="Vertretung"?MID:LIGHT)});
+        ++count;
+      }
+      if(!count)rows.push_back({title,"Keine Vertretungen","Für diesen veröffentlichten Tag sind keine Änderungen gemeldet.",LIGHT});
+    }
+    if(days.empty())empty("Noch kein aktueller oder zukünftiger SPH-Plantag veröffentlicht.");
     render_days();return;
   }
   

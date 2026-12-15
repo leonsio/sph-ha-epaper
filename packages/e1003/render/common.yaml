@@ -100,6 +100,69 @@
     if(v.is<int>())return std::to_string(v.as<int>());
     return "";
   };
+  auto sph_day=[&](JsonVariant plan,const std::string& date)->JsonObject{
+    for(JsonObject day:plan["tage"].as<JsonArray>())
+      if(value(day["datum"])==date)return day;
+    return JsonObject();
+  };
+  auto sph_label=[&](JsonObject entry){
+    std::string label=value(entry["art_lang"]);
+    if(label.empty())label=value(entry["art"]);
+    if(label.empty())label=(entry["entfall"]|false)?"Entfall":"Vertretung";
+    return label;
+  };
+  auto sph_cancelled=[&](JsonObject entry,const std::string& label){
+    return (entry["entfall"]|false)||label=="Entfall"||label=="Ausfall"||label=="Freistunde"||label=="Freisetzung";
+  };
+  auto sph_teacher=[&](JsonObject entry){
+    std::string teacher=value(entry["vertreter"]);
+    if(teacher.empty())teacher=value(entry["lehrer"]);
+    return teacher;
+  };
+  auto sph_class_matches=[&](JsonObject entry,const std::string& child_class){
+    auto normalize=[](std::string code){
+      std::string result;
+      for(unsigned char c:code)if(!std::isspace(c))result+=std::toupper(c);
+      return result;
+    };
+    const std::string classes=value(entry["klasse"]),wanted=normalize(child_class);
+    if(classes.empty()||wanted.empty())return true;
+    size_t start=0,end;
+    do{
+      end=classes.find_first_of(",;/|",start);
+      if(normalize(classes.substr(start,end-start))==wanted)return true;
+      start=end+1;
+    }while(end!=std::string::npos);
+    return false;
+  };
+  auto sph_lesson_entry=[&](JsonObject day,JsonObject lesson,const std::string& child_class)->JsonObject{
+    auto same_subject=[](const std::string& a,const std::string& b){
+      return a.size()==b.size()&&std::equal(a.begin(),a.end(),b.begin(),
+          [](unsigned char x,unsigned char y){return std::toupper(x)==std::toupper(y);});
+    };
+    const int first=atoi(value(lesson["index"]).c_str());
+    const int duration=std::max(1,atoi(value(lesson["duration"]).c_str()));
+    if(first<=0)return JsonObject();
+    JsonObject unspecified;
+    for(JsonObject entry:day["eintraege"].as<JsonArray>()){
+      if(!sph_class_matches(entry,child_class))continue;
+      bool overlaps=false;
+      for(JsonVariant period:entry["stunden"].as<JsonArray>()){
+        const int n=atoi(value(period).c_str());
+        if(n>=first&&n<first+duration){overlaps=true;break;}
+      }
+      if(!overlaps)continue;
+      std::string original=value(entry["fach_alt"]);
+      if(original.empty())original=value(entry["fach"]);
+      if(original.empty()){
+        if(unspecified.isNull())unspecified=entry;
+        continue;
+      }
+      if(same_subject(original,value(lesson["subject"]))||same_subject(original,value(lesson["fach"])))
+        return entry;
+    }
+    return unspecified;
+  };
   auto pop_utf=[](std::string &s){if(s.empty())return;size_t p=s.size()-1;while(p>0 && (static_cast<unsigned char>(s[p])&0xC0)==0x80)--p;s.resize(p);};
   auto width=[&](const std::string&s,auto f){int x,y,w,h;it.get_text_bounds(0,0,s.c_str(),f,TextAlign::TOP_LEFT,&x,&y,&w,&h);return w;};
   // Measure UTF-8 prefixes by binary search instead of removing one byte at a time.
