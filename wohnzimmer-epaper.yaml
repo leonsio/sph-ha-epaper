@@ -1,0 +1,42 @@
+# reTerminal E1003: user substitutions and module composition.
+substitutions:
+  # Fuer ein weiteres Display diese Datei kopieren und die drei Namen anpassen.
+  device_name: maxim-epaper-e1003
+  device_friendly_name: Maxim ePaper E1003
+  device_fallback_ssid: Maxim E1003 Fallback
+
+  elisa_rmv_entity: sensor.epaper_elisa_rmv
+  elisa_keep_awake: "true"  # Abfahrtstafel bleibt fuer aktuelle Minutenangaben wach.
+  start_dashboard_entity: sensor.epaper_start_dashboard
+  solar_keep_awake: "true"  # Solar-Seite bleibt fuer Minutenupdates wach.
+  solar_house_entity: sensor.shellypro3em_34987a46a120_total_active_power
+  solar_offgrid_entity: sensor.solarflow_2400_ac_plus_grid_off_power
+  home_rooms_entity: sensor.epaper_home_rooms
+  # Fuer Etagen-Gruppierung muss jeder Raumeintrag im payload sein HA-Etagenfeld
+  # enthalten: "floor": "Erdgeschoss". Alternativ: floor_name, etage oder f.
+  # Im HA-Paket Etagen via floors()/floor_areas() zugeordnet; optionale Fallbacks im Paket.
+  # Raeume ohne steuerbare entities bleiben ausgeblendet.
+  child_name: maxim
+  child_short: mk
+  maxim_phone_battery_entity: sensor.maxim_phone_battery
+  maxim_calendar_entity: sensor.epaper_maxim_termine
+  maxim_keep_awake: "true"  # NUR Maxim-Uebersicht bleibt fuer Uhrzeit/Countdown jede Minute wach.
+  # Deep Sleep: RESTORE_DEFAULT_ON = standardmaessig AN; merkt sich den HA-Schalter.
+  # Fuer standardmaessig AUS: ALWAYS_OFF (nach jedem Neustart AUS, HA kann einschalten).
+  deep_sleep_default: RESTORE_DEFAULT_ON
+  deep_sleep_idle_timeout: 90s   # Zeit ohne Bedienung bis zum Einschlafen
+  deep_sleep_wakeup_interval: 60min  # Spaetester Timer-Wakeup, Tasten/Touch vorher moeglich
+  energy_keep_awake: "false"  # Keine Minutenupdates: normales Idle-Sleep nach 90s
+  e1003_usb_power_entity: binary_sensor.e1003_usb_power  # Optional: HA-Signal fuer tatsaechliche USB-Stromversorgung
+
+packages:
+  e1003_core: !include packages/e1003/core.yaml
+  e1003_assets: !include packages/e1003/assets.yaml
+  e1003_homeassistant: !include packages/e1003/homeassistant.yaml
+  e1003_settings: !include packages/e1003/settings.yaml
+  e1003_state: !include packages/e1003/state.yaml
+  e1003_schedule: !include packages/e1003/schedule.yaml
+  e1003_input: !include packages/e1003/input.yaml
+  e1003_display: !include packages/e1003/display.yaml
+  e1003_screensaver: !include packages/e1003/screensaver.yaml
+  e1003_runtime: !include packages/e1003/runtime.yaml
