@@ -1,5 +1,10 @@
 # reTerminal E1003: user substitutions and module composition.
 substitutions:
+  # Fuer ein weiteres Display diese Datei kopieren und die drei Namen anpassen.
+  device_name: maxim-epaper-e1003
+  device_friendly_name: Maxim ePaper E1003
+  device_fallback_ssid: Maxim E1003 Fallback
+
   elisa_rmv_entity: sensor.epaper_elisa_rmv
   elisa_keep_awake: "true"  # Abfahrtstafel bleibt fuer aktuelle Minutenangaben wach.
   start_dashboard_entity: sensor.epaper_start_dashboard
