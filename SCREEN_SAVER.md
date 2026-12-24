@@ -1,9 +1,16 @@
-# E1003 SD-Screensaver – Installation und erster Test
+# SD-Screensaver für das Seeed Studio reTerminal E1003
+
+Diese Anleitung gilt für das Seeed Studio reTerminal E1003 mit Touchscreen und
+die Konfiguration [sph-reterminal-e1003.yaml](sph-reterminal-e1003.yaml).
+Die [E1003-Einrichtung und Displayansichten](README.md#seeed-studio-reterminal-e1003-mit-touchscreen)
+stehen in der Hauptdokumentation.
 
 ## Dateien installieren
 
 Repository aktualisieren und `sph-reterminal-e1003.yaml` zusammen mit
-`components/sd_screensaver` verwenden. Fonts, Icons und secrets.yaml bleiben erforderlich.
+`packages/e1003/`, den lokalen Komponenten `components/sd_screensaver` und
+`components/epaper_refresh` sowie den Headerdateien verwenden. Fonts, Icons und
+secrets.yaml bleiben erforderlich.
 Es wird kein Screensaver-Testbild mehr in die Firmware eingebettet.
 
 ESPHome **2026.9.0 oder neuer**, ESP-IDF, 16 MB Flash und PSRAM sind erforderlich.
@@ -21,7 +28,7 @@ und die SD-/Display-Prüfung erfolgen auf deinem Gerät.
 ## Einstellungen
 
 Unter Home Assistant → Einstellungen → Geräte & Dienste → ESPHome →
-Maxim ePaper E1003 stehen folgende Einstellungen bereit:
+dem konfigurierten E1003-Gerät (standardmäßig Maxim ePaper E1003) stehen folgende Einstellungen bereit:
 
 | Feld | Werte | Standard |
 |---|---|---|

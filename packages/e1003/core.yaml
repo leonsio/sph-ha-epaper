@@ -11,8 +11,8 @@ sd_screensaver:
   refresh_id: panel_refresh
   display_id: epaper
 esphome:
-  name: maxim-epaper-e1003
-  friendly_name: Maxim ePaper E1003
+  name: ${device_name}
+  friendly_name: ${device_friendly_name}
   includes:
     - screensaver_ui.h
     - it8951_native_gray4.h
@@ -228,7 +228,7 @@ wifi:
         if (id(wake_wifi_ms) == 0) id(wake_wifi_ms) = millis();
         ESP_LOGI("wake_history", "WLAN verbunden nach %u ms", (unsigned) id(wake_wifi_ms));
   ap:
-    ssid: Maxim E1003 Fallback
+    ssid: ${device_fallback_ssid}
     password: test1234
 captive_portal: null
 # Deep sleep uses the configurable timer from ESPHome. The GT911 gesture INT

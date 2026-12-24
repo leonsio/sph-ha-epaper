@@ -1,21 +1,27 @@
-# SPH TRMNL 7.5 DIY
+# Schulportal Hessen auf E-Paper
 
-ESPHome-Konfiguration für ein 7,5"-E-Paper-Dashboard mit Daten aus dem
-**Schulportal Hessen** über Home Assistant.
+Zwei Displayvarianten zeigen Daten aus dem **Schulportal Hessen** über
+Home Assistant an.
 
-Die Konfiguration stellt unter anderem dar:
+| Konfiguration | Gerät | Bedienung |
+| --- | --- | --- |
+| [sph-trmnl-7.5-diy.yaml](sph-trmnl-7.5-diy.yaml) | DIY-E-Paper mit 7,5-Zoll-Display (800 × 480 Pixel), ähnlich dem Seeed Studio reTerminal E1001 | Drei Hardware-Taster |
+| [sph-reterminal-e1003.yaml](sph-reterminal-e1003.yaml) | Seeed Studio reTerminal E1003 mit 10,3-Zoll-Display (1872 × 1404 Pixel) | Touchscreen und Hardware-Tasten |
 
-- Startseite mit Uhrzeit, Wetter, Tagesstundenplan, Hausaufgaben und nächsten Arbeiten
-- Wochenstundenplan mit A/B-Wochenlogik
-- Wetterseite mit aktueller Wetterlage, 24-Stunden- und Mehrtagesvorhersage
-- Batteriestatus und WLAN-Signal
-- Seitenauswahl über drei Hardware-Taster
+[Einrichtung des 10,3-Zoll-E1003](#seeed-studio-reterminal-e1003-mit-touchscreen) · [Screensaver-Anleitung](SCREEN_SAVER.md)
 
-Hauptdatei:
+## SPH TRMNL 7.5 DIY
 
-```text
-sph-trmnl-7.5-diy.yaml
-```
+Das DIY-Display zeigt eine Startseite mit Uhrzeit, Wetter, Tagesstundenplan,
+Hausaufgaben und den nächsten zwei Arbeiten ab dem aktuellen Tag. Dazu kommen
+der Wochenstundenplan mit A/B-Wochenlogik, eine Wetterseite sowie Batteriestatus
+und WLAN-Signal.
+
+![7,5-Zoll-DIY-Display im schwarzen Rahmen: Startseite mit Uhrzeit, Wetter, Hausaufgaben und Stundenplan](docs/images/trmnl-75-diy-start.jpg)
+
+Die folgenden Angaben zu Einrichtung, Verdrahtung und Installation beziehen sich
+auf das DIY-Gerät. Das E1003 hat einen eigenen Abschnitt zur modularen
+Konfiguration und eine separate [Screensaver-Anleitung](SCREEN_SAVER.md).
 
 ## Voraussetzungen
 
@@ -299,14 +305,15 @@ wifi_password: "MEIN-WLAN-PASSWORT"
 
 ## Sicherheit bei einem öffentlichen Repository
 
-Die veröffentlichte YAML enthält keine WLAN-Passwörter oder API-Schlüssel direkt im Quelltext. Folgende Werte werden über `secrets.yaml` eingebunden:
+Die WLAN-Zugangsdaten und API-Schlüssel werden über `secrets.yaml` eingebunden. Beide Display-Konfigurationen erwarten diese Schlüssel:
 
 ```yaml
 wifi_ssid: "..."
 wifi_password: "..."
-api_encryption_key: "..."
-fallback_ap_password: "..."
+API: "..."
 ```
+
+Die Fallback-AP-Passwörter sind derzeit direkt in den Konfigurationen hinterlegt; vor dem Einsatz ändern.
 
 Als Vorlage liegt `secrets.yaml.example` im Repository. Diese Datei kann lokal nach `secrets.yaml` kopiert und mit den eigenen Werten befüllt werden.
 
@@ -322,6 +329,10 @@ Als Vorlage liegt `secrets.yaml.example` im Repository. Diese Datei kann lokal n
 
 3. **YAML kopieren.**
    `sph-trmnl-7.5-diy.yaml` nach `/config/esphome/` kopieren.
+   Der ESPHome-Gerätename lautet `sph-trmnl-75-diy` (Hostnamen dürfen keinen Punkt enthalten).
+   Bei einem vorhandenen Gerät namens `maxim-epaper` den ersten OTA-Upload
+   über die bisherige IP-Adresse bzw. temporär über `wifi.use_address` durchführen;
+   anschließend die alte Adresse entfernen und die Gerätezuordnung in Home Assistant prüfen.
 
 4. **Schriftarten installieren.**
    Die drei lokalen TTF-Dateien nach `/config/esphome/fonts/` kopieren.
@@ -397,10 +408,112 @@ Die Schulportal-Daten werden über das separate Projekt `sph-ha` bereitgestellt:
 https://github.com/leonsio/sph-ha
 
 
-## reTerminal E1003: modulare Konfiguration und Display-Reinigung
+## Seeed Studio reTerminal E1003 mit Touchscreen
+
+Das E1003 mit weißem Rahmen ist die größere Displayvariante des Projekts.
+Das 10,3-Zoll-Graustufendisplay bietet 1872 × 1404 Pixel und wird über
+den GT911-Touchscreen oder die drei Hardware-Tasten bedient. Die Oberfläche
+ist in Hauptnavigation und kontextabhängige Unterseiten gegliedert.
+
+### Ansichten
+
+| Hauptseite | Funktionen |
+| --- | --- |
+| Start | Familien- und Hausübersicht mit Anwesenheit, Müllabfuhr, Haushaltsgeräten und Einkaufsliste |
+| Home | Haussteuerung nach Räumen/Etagen (Licht, Rollläden, Klima), Energiefluss und Solarleistung |
+| Schule (Beispiel: Maxim) | Übersicht des nächsten Schultags, Uhrzeit, Wetter, Ferien-Countdown, Wochenstundenplan mit A/B-Wochen, Vertretungen, Hausaufgaben und Arbeiten |
+| RMV (Beispiel: Elisa) | Abfahrtstafel für die konfigurierte Haltestelle |
+| Wetter | Aktuelle Wetterdaten und Vorhersage |
+
+Welche Hauptseiten sichtbar sind, lässt sich über die E1003-Navigationsschalter
+in Home Assistant einstellen. Persönliche Namen, Geräte und Sensoren in der
+Beispielkonfiguration müssen an die eigene Installation angepasst werden.
+
+**Wochenstundenplan** – Unterrichtsblöcke, Räume, Lehrerkürzel und markierte
+Vertretungen bzw. Arbeiten.
+
+![E1003 im weißen Rahmen mit Wochenstundenplan](docs/images/e1003-wochenstundenplan.jpg)
+
+**Schulübersicht** – nächster Schultag, aktuelle Zeit, Wetter, Ferien-Countdown
+und Vertretungen.
+
+<img src="docs/images/e1003-schuluebersicht.jpg" width="720" alt="E1003 im weißen Rahmen mit Schulübersicht, Countdown, Uhr und Wetter">
+
+### Voraussetzungen und Einrichtung
+
+- Seeed Studio reTerminal E1003 mit ESP32-S3, 16 MB Flash und PSRAM.
+- ESPHome ab 2026.9.0 mit ESP-IDF und Home Assistant mit ESPHome-Integration.
+- Für die Schulansichten eine eingerichtete [sph-ha-Integration](https://github.com/leonsio/sph-ha).
+- Lokale Schriftdateien und Mülltonnen-Symbole entsprechend
+  [assets.yaml](packages/e1003/assets.yaml); für Google Fonts ist beim Build Internet erforderlich.
+
+1. `sph-reterminal-e1003.yaml`, den kompletten Ordner `packages/e1003/`,
+   `components/` und die vier Headerdateien `screensaver_ui.h`,
+   `it8951_native_gray4.h`, `epaper_home_ui.h` und `esp32_sleep_helpers.h`
+   nach `/config/esphome/` übernehmen und die relativen Pfade beibehalten.
+2. Im selben Verzeichnis `secrets.yaml` mit `wifi_ssid`, `wifi_password`
+   und `API` (API-Verschlüsselungsschlüssel) sowie `fonts/` und `icons/` anlegen.
+   Das voreingestellte Fallback-AP-Passwort in `packages/e1003/core.yaml` ändern.
+3. In der Hauptdatei `child_name`, `child_short` und die für die eigenen
+   Ansichten benötigten Entity-Substitutionen anpassen. Weitere fest hinterlegte
+   Sensoren (etwa Wetter, Kollegium und Solar) stehen in
+   [homeassistant.yaml](packages/e1003/homeassistant.yaml).
+4. Für Zusatzfunktionen die unten aufgeführten Home-Assistant-Pakete einrichten.
+5. Mit `esphome config sph-reterminal-e1003.yaml` validieren, mit
+   `esphome compile sph-reterminal-e1003.yaml` kompilieren und installieren.
+
+### Home-Assistant-Pakete
+
+Die folgenden Dateien sind **Home-Assistant-Konfigurationen**, keine ESPHome-Includes.
+Sie gehören bei aktivierter HA-Paketfunktion nach `/config/packages/`.
+Quell-Entities in den Beispielen an die eigene Installation anpassen. Vor dem
+Neuladen der Templates bzw. einem Neustart die HA-Konfiguration prüfen.
+
+| Paket / Vorlage | Funktion bzw. Standard-Entity |
+| --- | --- |
+| [epaper_start_package.yaml](packages/epaper_start_package.yaml) | Start-Dashboard, `sensor.epaper_start_dashboard` |
+| [epaper_home_package.yaml](packages/epaper_home_package.yaml) | Raumsteuerung, `sensor.epaper_home_rooms` |
+| [epaper_energy_package.yaml](packages/epaper_energy_package.yaml) | Energiefluss, `sensor.epaper_energy_flow` |
+| [epaper_rmv_package.yaml](packages/epaper_rmv_package.yaml) | RMV-Abfahrten, `sensor.epaper_elisa_rmv` |
+| [epaper_maxim_termine_package.yaml](packages/epaper_maxim_termine_package.yaml) | Optionale Schultermine, `sensor.epaper_maxim_termine` |
+| [weather_template.example](weather_template.example) | Wetter-Templatesensor, `sensor.maxim_epaper_wetter` |
+
+Für interaktive Home- und Einkaufslistenfunktionen müssen in Home Assistant
+die von ESPHome benötigten Aktionen zugelassen sein. Die Wettervorlage in die
+HA-Template-Konfiguration übernehmen und die Wetterquelle anpassen.
+
+### Mehrere E1003-Geräte
+
+Für ein weiteres Display kann die Hauptdatei unter einem eigenen Dateinamen
+kopiert werden. Die drei Substitutionen `device_name`, `device_friendly_name`
+und `device_fallback_ssid` müssen pro Gerät eindeutig sein. Die Standardwerte in `sph-reterminal-e1003.yaml` bleiben unverändert.
+Die zusätzliche Konfiguration [wohnzimmer-epaper.yaml](wohnzimmer-epaper.yaml)
+nutzt damit erstmals ihren eigenen voreingestellten Gerätenamen. Bei einer
+bisher mit dem Standardnamen geflashten Wohnzimmer-Installation den ersten
+OTA-Upload über die bisherige IP-Adresse durchführen. Die aktivierten Hauptseiten werden pro Display verwaltet.
+Gemeinsame HA-Datenpakete können mehrere Displays versorgen; geräteabhängige
+Entity-Referenzen in den HA-Paketen (z. B. aktive Seite) bei Bedarf anpassen.
+
+### Bedienung, Aktualisierung und Energiesparen
+
+- Die drei Hardware-Tasten übernehmen Home, Vorwärts und Zurück; über Touch
+  werden Hauptseiten, Unterseiten und interaktive Elemente ausgewählt.
+- Über die E1003-Einstellungen in Home Assistant können Navigation,
+  Display-Reinigung, Screensaver und Deep Sleep gesteuert werden.
+- Deep Sleep ist standardmäßig aktiv (90 Sekunden Leerlauf, spätestens 60 Minuten
+  bis zum Timer-Wakeup). Touch/Geste und Hardware-Tasten können das Gerät früher
+  wecken. Bestimmte Ansichten bleiben für Minutenupdates wach, abhängig von den
+  jeweiligen `*_keep_awake`-Substitutionen.
+- Der Screensaver bietet digitale/analoge Uhr oder Bilder von SD-Karte.
+  USB-Stromstatus und Deep-Sleep-Verhalten sind in der
+  [Screensaver-Anleitung](SCREEN_SAVER.md) beschrieben.
+
+### Modulare ESPHome-Konfiguration
 
 `sph-reterminal-e1003.yaml` enthält nur noch die benutzerspezifischen Substitutionen
-und die Pakete unter `packages/e1003/`. Bestehende Entity-IDs bleiben erhalten.
+und bindet die Pakete unter `packages/e1003/` ein. Bei unverändertem Gerätenamen
+bleiben bestehende Entity-IDs erhalten. Die Bedienung per
+Touchscreen und Hardware-Tasten ist in `packages/e1003/input.yaml` definiert.
 Beim Aktualisieren müssen die neuen Paketdateien und beide lokalen Komponenten
 mit übernommen werden; nur die Hauptdatei auszutauschen reicht nicht.
 
@@ -547,8 +660,7 @@ unveränderte/geänderte Fußzeilen, Mitternacht und erzwungener Neuaufbau.
 Zusätzliche Tests prüfen die Dirty-Grenzen einzelner Ziffern und Hinweise,
 mehrere gleichzeitige Geräte/Mülltonnen, Zustandsfilter, Ablauf der Datenfrist
 und Tages-/Monats-/Jahreswechsel.
-Diese Änderung wurde ohne ESPHome-Firmware-Build und ohne angeschlossenes Panel
-validiert. Der Test ersetzt keinen Paneltest.
+Die beschriebenen Regressionstests ersetzen keinen ESPHome-Firmware-Build oder Paneltest.
 
 ### Auffälligkeiten im Log vom 23.10.2026
 
