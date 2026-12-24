@@ -13,8 +13,8 @@ substitutions:
   school_class: 7n
 
 esphome:
-  name: maxim-epaper
-  friendly_name: Maxim ePaper Display
+  name: sph-trmnl-75-diy
+  friendly_name: SPH TRMNL 7.5 DIY
   on_boot:
     priority: 600
     then:

@@ -1,0 +1,11 @@
+# ESPHome build output and local Device Builder state
+.esphome/
+.device-builder*
+.receiver_peers.json
+.offloader_pairings.json
+.DS_Store
+
+# Local credentials and user-provided display assets
+secrets.yaml
+/fonts/
+/icons/
