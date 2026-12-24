@@ -662,44 +662,6 @@ mehrere gleichzeitige Geräte/Mülltonnen, Zustandsfilter, Ablauf der Datenfrist
 und Tages-/Monats-/Jahreswechsel.
 Die beschriebenen Regressionstests ersetzen keinen ESPHome-Firmware-Build oder Paneltest.
 
-### Auffälligkeiten im Log vom 23.10.2026
-
-Der nachgereichte Crash-Backtrace zeigt `vApplicationStackOverflowHook` und
-bestätigt damit einen Task-Stacküberlauf. Der konkrete Task wird im Ausschnitt
-nicht genannt. Der große Renderer läuft im ESPHome-Loop; dessen Standardstack
-war bislang 8192 Byte. `esp32.framework.advanced.loop_task_stack_size` wird jetzt
-auf 32768 Byte erhöht. Das reserviert zusätzlich 24 KiB internes RAM und ist eine
-gezielte Maßnahme für den wahrscheinlichen betroffenen Task, kein Nachweis, dass
-sämtliche Absturzursachen behoben sind.
-
-Bei jedem API-Verbindungsaufbau zeigt `boot_diag` den Build-Zeitpunkt, den
-ESP-IDF-Resetgrund und die konfigurierte Stackgröße. Nach UI-Refreshes zeigt
-`memory_diag` den aktuellen Task, seine minimale bisherige Stackreserve und
-freies internes RAM. Diese Werte müssen am Gerät unter wiederholten Seitenwechseln
-beobachtet werden; Host-Tests können den Xtensa-Stackbedarf nicht bestimmen.
-OTA-Rollback bleibt aktiv. Ein früher Absturz kann deshalb weiterhin die vorige
-Firmware starten; deren Build-Zeitpunkt und bekannte alte Fehlermeldungen sind
-ein Hinweis auf diesen Wechsel.
-
-- `Screensaver Bilder >> 0` kam durch bedingungsloses Publizieren alle fünf
-  Sekunden. Die Anzahl und der Dateiname werden jetzt nur initial oder bei
-  Änderung veröffentlicht. Null bedeutet keine gefundenen Bilddateien und ist
-  für den Uhrmodus kein Fehler.
-- Der fehlende Codepoint `U+F0AAC` gehört zum Geschirrspüler. Er wurde im tatsächlich
-  verwendeten Font `mdi_start_appliance` ergänzt.
-- Die Wakeup-Diagnose konnte während ihres künstlichen 250-ms-Delays erneut
-  gestartet werden. Der Delay wurde entfernt; die bestehende Einmal-Markierung
-  wird jetzt ohne dazwischenliegende Wartezeit gesetzt.
-- Zeichenoperationen blockierten teilweise 60–455 ms; diese Warnungen sind keine
-  Display-Timeouts. Lokale Uhrupdates reduzieren die Zeichenarbeit, die vollständigen
-  Schul-/Wetterseiten können weiterhin die 50-ms-Warnschwelle überschreiten.
-- Auf einen WLAN-Roamingwechsel folgt ein API-Verbindungsabbruch mit anschließend
-  erfolgreichem Wiederverbinden. Im Ausschnitt stehen keine IT8951-Timeouts oder
-  Treiberfehler; die Standby-Abschlüsse sind sichtbar.
-- Der Hinweis `flash_chip: winbond` ist eine Optimierungsempfehlung. Der konkrete
-  Flash-Chip wurde nicht anhand des Logs umkonfiguriert.
-
-
 ### SD-Screensaver: PNG, BMP und Gray4
 
 Bilder dürfen direkt im Stammverzeichnis der SD-Karte oder unter
