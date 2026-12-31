@@ -41,6 +41,13 @@ constexpr uint16_t TCON_REG_RD = 16, LUTAFSR = 4644, TCON_STANDBY = 2;
 class IT8951Display : public display::Display {
  public:
   bool is_failed() const { return false; }
+  unsigned resets = 0;
+  void recover_() {
+    ++resets;
+    queue_.clear();
+    x_low_=y_low_=0; x_high_=width_; y_high_=height_;
+    update_mode(UPDATE_MODE_GC16);
+  }
   void enable_loop() {}
   void update_mode(UpdateMode mode) {
     asleep_ = false;  // production driver wakes with SYS_RUN before transfer
@@ -83,6 +90,8 @@ class IT8951Display : public display::Display {
 '''
 HARNESS = r'''
 #include "epaper_refresh.h"
+#include "esphome/core/application.h"
+#include "esphome/core/hal.h"
 #include <cassert>
 using namespace esphome;
 int main() {
@@ -176,6 +185,32 @@ int main() {
     display.finish_standby();
     assert(refresh.idle());
   }
+  refresh.loop();
+  clock_ms = UINT32_MAX - 1000;
+  display.update_mode(it8951::UPDATE_MODE_GC16);
+  display.submit_finished();
+  refresh.loop(); // stuck LUT across millis rollover
+  clock_ms += 29999;
+  refresh.loop();
+  assert(!display.resets && !refresh.idle());
+  ++clock_ms;
+  refresh.loop();
+  assert(display.resets == 1 && !refresh.idle());
+  display.submit_finished();
+  refresh.loop();
+  display.finish_waveform();
+  refresh.loop();
+  display.finish_standby();
+  refresh.loop();
+  assert(refresh.idle() && !App.reboots);
+  display.update_mode(it8951::UPDATE_MODE_GC16);
+  refresh.loop();
+  clock_ms += 30000;
+  refresh.loop();
+  assert(display.resets == 2 && !App.reboots);
+  clock_ms += 30000;
+  refresh.loop();
+  assert(App.reboots == 1 && !refresh.idle());
 }
 '''
 
@@ -279,7 +314,9 @@ int main(){
             for path, text in {
                 "esphome/components/it8951/it8951.h": DRIVER,
                 "esphome/core/component.h": "#pragma once\nnamespace esphome { class Component { public: virtual void loop() {} }; }\n",
-                "esphome/core/log.h": "#define ESP_LOGI(...) ((void)0)\n",
+                "esphome/core/application.h": "namespace esphome { struct Application { int reboots=0; void safe_reboot(){++reboots;} }; inline Application App; }",
+                "esphome/core/hal.h": "namespace esphome { inline uint32_t clock_ms=0; inline uint32_t millis(){return clock_ms;} }",
+                "esphome/core/log.h": "#define ESP_LOGE(...) ((void)0)\n#define ESP_LOGI(...) ((void)0)\n",
                 "test.cpp": HARNESS,
             }.items():
                 target = work / path

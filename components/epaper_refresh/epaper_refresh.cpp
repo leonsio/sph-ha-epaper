@@ -1,5 +1,7 @@
 #include "epaper_refresh.h"
 #include "esphome/core/log.h"
+#include "esphome/core/application.h"
+#include "esphome/core/hal.h"
 namespace esphome::epaper_refresh {
 bool EpaperRefresh::panel_idle_() const {
   return display_ && !display_->is_failed() && display_->*(&DisplayAccess::initialised_) &&
@@ -42,6 +44,38 @@ void EpaperRefresh::preserve_partial() {
   if (idle()) display_->*(&DisplayAccess::partial_update_count_) = 0;
 }
 void EpaperRefresh::loop() {
+  if (!display_) return;
+  if (idle()) {
+    if (recovering_)
+      ESP_LOGI("epaper_refresh", "IT8951 recovery complete after %u ms", unsigned(millis() - busy_since_));
+    watching_ = recovering_ = false;
+    return;
+  }
+
+  // Cover the whole transaction, including LUT polling and standby. Never
+  // release waiting scripts until the replacement waveform has finished.
+  const uint32_t now = millis();
+  if (!watching_) {
+    watching_ = true;
+    busy_since_ = now;
+  }
+  if (now - busy_since_ >= 30000U) {
+    ESP_LOGE("epaper_refresh", "Timeout %u ms, phase=%u LUT=%d cleaning=%d failed=%d attempt=%u",
+             unsigned(now - busy_since_), unsigned(display_->*(&DisplayAccess::phase_)),
+             barrier_pending_, cleaning_, display_->is_failed(), recovering_ ? 2U : 1U);
+    if (recovering_ || display_->is_failed()) {
+      ESP_LOGE("epaper_refresh", "IT8951 unavailable, restarting ESP32");
+      App.safe_reboot();
+      return;
+    }
+    // recover_ clears the queue (including any pending LUT check), resets
+    // the controller and schedules a full GC16 transfer with the current writer.
+    barrier_pending_ = false;
+    recovering_ = true;
+    busy_since_ = now;
+    (display_->*(&DisplayAccess::recover_))();
+    return;
+  }
   if (!panel_idle_()) return;
   // IT8951's IDLE marks command submission, not physical waveform completion.
   // Poll LUTAFSR AFTER each update, before another transfer can overwrite the

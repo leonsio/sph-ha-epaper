@@ -17,6 +17,8 @@ class EpaperRefresh : public Component {
  private:
   bool panel_idle_() const;
   bool synchronized_() const;
+  bool watching_{false}, recovering_{false};
+  uint32_t busy_since_{0};
   bool barrier_pending_{false};
   uint32_t synchronized_update_{0};
   void full_panel_();
