@@ -144,15 +144,17 @@
         const int cell=std::min(280,width/count);
         for(int i=0;i<count;++i){
           const int cx=24+i*cell+cell/2;
-          const auto key=screensaver_ui::lower(plan.waste[i]);
           auto *icon=id(waste_rest);
-          if(key.find("gelb")!=std::string::npos || key.find("wertstoff")!=std::string::npos)icon=id(waste_gelb);
-          else if(key.find("grün")!=std::string::npos || key.find("gruen")!=std::string::npos ||
-                  key.find("garten")!=std::string::npos)icon=id(waste_gruen);
-          else if(key.find("bio")!=std::string::npos)icon=id(waste_bio);
-          else if(key.find("papier")!=std::string::npos || key.find("pappe")!=std::string::npos ||
-                  key.find("blaue tonne")!=std::string::npos)icon=id(waste_papier);
-          it.image(cx-32,20,icon,ink);
+          switch(screensaver_ui::waste_kind(plan.waste_type(plan.waste[i]),plan.waste[i])){
+            case screensaver_ui::WasteKind::Recycling: icon=id(waste_gelb); break;
+            case screensaver_ui::WasteKind::Garden: icon=id(waste_gruen); break;
+            case screensaver_ui::WasteKind::Bio: icon=id(waste_bio); break;
+            case screensaver_ui::WasteKind::Paper: icon=id(waste_papier); break;
+            case screensaver_ui::WasteKind::Rest: break;
+            default: icon=nullptr; break;
+          }
+          if(icon)it.image(cx-32,20,icon,ink);
+          else it.print(cx,20,id(mdi_start),ink,TextAlign::TOP_CENTER,"\U000F0A7A");
           auto label=plan.waste[i];
           int bx=0,by=0,bw=0,bh=0;
           while(!label.empty()){

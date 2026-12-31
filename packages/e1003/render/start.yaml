@@ -53,27 +53,18 @@
     if (c == "exceptional") return "\U000F0F38";
     return "";
   };
-  auto draw_waste_icon = [&](int x, int y, std::string name) {
-    std::transform(name.begin(), name.end(), name.begin(),
-                   [](unsigned char c) { return (char) std::tolower(c); });
+  auto draw_waste_icon = [&](int x, int y, const std::string &name, const std::string &type_id) {
     // All assets are alpha-only BINARY masks (64x70), BLACK on white.
-    if (name.find("gelb") != std::string::npos || name.find("wertstoff") != std::string::npos)
-      it.image(x, y, id(waste_gelb), INK);
-    else if (name.find("grün") != std::string::npos || name.find("gruen") != std::string::npos ||
-             name.find("grünschnitt") != std::string::npos || name.find("garten") != std::string::npos)
-      it.image(x, y, id(waste_gruen), INK);
-    else if (name.find("bio") != std::string::npos)
-      it.image(x, y, id(waste_bio), INK);
-    else if (name.find("papier") != std::string::npos || name.find("pappe") != std::string::npos ||
-             name.find("blaue tonne") != std::string::npos)
-      it.image(x, y, id(waste_papier), INK);
-    else if (name.find("rest") != std::string::npos || name.find("hausmüll") != std::string::npos ||
-             name.find("hausmuell") != std::string::npos)
-      it.image(x, y, id(waste_rest), INK);
-    else
-      center(x+32, y+35, "\U000F0A7A", id(mdi_start), INK);
-    };
-  
+    switch(screensaver_ui::waste_kind(type_id,name)){
+      case screensaver_ui::WasteKind::Recycling: it.image(x,y,id(waste_gelb),INK); break;
+      case screensaver_ui::WasteKind::Garden: it.image(x,y,id(waste_gruen),INK); break;
+      case screensaver_ui::WasteKind::Bio: it.image(x,y,id(waste_bio),INK); break;
+      case screensaver_ui::WasteKind::Paper: it.image(x,y,id(waste_papier),INK); break;
+      case screensaver_ui::WasteKind::Rest: it.image(x,y,id(waste_rest),INK); break;
+      default: center(x+32,y+35,"\U000F0A7A",id(mdi_start),INK); break;
+    }
+  };
+
     JsonArray people=doc["people"].as<JsonArray>();
     const std::string presence_signature=encoded(doc["people"]);
     auto presence_label=[](const std::string &state)->std::string{
@@ -135,7 +126,7 @@
               const int x=left+22+(i%2)*(col/2), y=532+(i/2)*91;
               const std::string name=b["name"] | "Abfuhr";
               const int tx=x+78,tw=col/2-108;
-              draw_waste_icon(x+2,y+2,name);
+              draw_waste_icon(x+2,y+2,name,b["type_id"] | "");
               text(tx,y+6,fit(name,id(ui_body),tw),id(ui_body),INK,tw);
               text(tx,y+42,d==0?"Heute":d==1?"Morgen":("in "+std::to_string(d)+" Tagen"),
                    id(ui_small),INK,tw);

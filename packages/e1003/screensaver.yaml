@@ -15,7 +15,7 @@ script:
       plan.condition=id(epaper_weather_condition).state;
       plan.temperature=id(weather_outdoor_temperature).state;
       plan.desired[6]=plan.condition+"|"+plan.temperature;
-      plan.waste_date.clear();plan.waste.clear();plan.devices.clear();plan.appliances.clear();
+      plan.waste_date.clear();plan.waste.clear();plan.waste_types.clear();plan.devices.clear();plan.appliances.clear();
       auto doc=esphome::json::parse_json(id(start_dashboard_json).state);
       const int64_t stamp=doc["timestamp"].as<int64_t>();
       if(!doc.isNull() && !doc.overflowed() && doc["version"].as<int>()==1 && screensaver_ui::fresh(now.timestamp,stamp)){
@@ -26,7 +26,10 @@ script:
         for(JsonObject bin:doc["waste"].as<JsonArray>()){
           const std::string date=bin["date"]|"",name=bin["name"]|"";
           const bool due=screensaver_ui::pickup_due(date,bin["days"]|-1,tomorrow,same_day);
-          if(due && !name.empty())plan.waste.push_back(name);
+          if(due && !name.empty()){
+            plan.waste.push_back(name);
+            plan.waste_types[name]=bin["type_id"]|"";
+          }
         }
         for(JsonObject device:doc["laundry"].as<JsonArray>()){
           const std::string name=device["name"]|"",label=device["state"]|"";
@@ -50,7 +53,7 @@ script:
         std::sort(rows->begin(),rows->end());
         rows->erase(std::unique(rows->begin(),rows->end()),rows->end());
       }
-      plan.desired[7]=screensaver_ui::signature(plan.waste)+(plan.waste.empty()?"":plan.waste_date);
+      plan.desired[7]=plan.waste_signature()+(plan.waste.empty()?"":plan.waste_date);
       plan.desired[8]=screensaver_ui::signature(plan.devices);
       plan.prepare(id(screensaver_clock_full));
 - id: screensaver_activity
