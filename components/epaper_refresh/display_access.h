@@ -4,6 +4,7 @@ namespace esphome::epaper_refresh {
 class DisplayAccess : public it8951::IT8951Display {
  public:
   using IT8951Display::queue_;
+  using IT8951Display::recover_;
   using IT8951Display::enqueue_;
   using IT8951Display::update_started_at_;
   using IT8951Display::partial_update_count_;
