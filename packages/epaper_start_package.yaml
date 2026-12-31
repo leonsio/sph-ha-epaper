@@ -24,6 +24,14 @@ template:
         entity_id: sensor.geschirrspuler_programm_endzeit
       - trigger: state
         entity_id: todo.einkaufsliste
+      - trigger: state
+        entity_id: sensor.epaper_datenbedarf
+        id: demand
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set demand = states('sensor.epaper_datenbedarf') %}
+          {{ demand in ['unknown','unavailable','legacy'] or 'start' in demand.split(',') }}
     actions:
       - variables:
           # Bei Bedarf feste Entitäten eintragen; leere Listen = automatisch.

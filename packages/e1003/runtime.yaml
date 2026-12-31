@@ -49,9 +49,28 @@ script:
       } else {
         ESP_LOGE("nav_gate", "Bereichsauswahl konnte nicht dauerhaft gespeichert werden");
       }
+# Native API imports last for the lifetime of the connection. Rebuild the
+# subscription list once after a batch of edits, outside any panel refresh.
+- id: reload_module_imports
+  mode: restart
+  then:
+  - delay: 5s
+  - wait_until:
+      lambda: return !id(refresh_busy) && id(panel_refresh).idle();
+  - lambda: |-
+      const uint32_t desired=id(nav_visibility_mask) |
+          (id(screensaver_enabled) && id(screensaver_source).current_option()!="Bild" ? 32U : 0U);
+      if(!id(subscribed_modules) || desired==id(subscribed_modules)) return;
+      if(!esphome::global_preferences->sync()){
+        ESP_LOGE("nav_gate","Speichern fehlgeschlagen, kein Neustart");
+        return;
+      }
+      ESP_LOGI("nav_gate","Datenmodule geaendert, erneuere HA-Abos");
+      App.safe_reboot();
 - id: navigation_visibility_changed
   mode: restart
   then:
+  - script.execute: reload_module_imports
   - delay: 150ms
   - lambda: |-
       if((id(nav_visibility_mask) & 0x1FU)==0U){

@@ -130,7 +130,7 @@ esphome:
     - delay: 200ms
     - component.update: battery_voltage
     - component.update: battery_level
-  - priority: -100
+  - priority: 350
     then:
     - lambda: ESP_LOGI("ui_version", "SPH E1003 - SD SCREENSAVER / GRAYSCALE SAFE GC16");
     - lambda: |-
@@ -159,6 +159,76 @@ esphome:
         ESP_LOGI("nav_gate", "Boot: Navigation 0x%X, Startseite %d", (unsigned)id(nav_visibility_mask),id(current_page));
         id(e1003_active_page).publish_state(std::to_string(id(current_page)));
     - script.execute: navigation_visibility_store
+    - lambda: |-
+        // Register once after restoring navigation, before HA requests imports.
+        constexpr unsigned START=1, HOME=2, MAXIM=4, WEATHER=8, ELISA=16, CLOCK=32;
+        const unsigned mask=id(nav_visibility_mask) |
+            (id(screensaver_enabled) && id(screensaver_source).current_option()!="Bild" ? CLOCK : 0U);
+        id(subscribed_modules)=mask;
+        auto text=[](auto *target, const char *entity, const char *attr){
+          api::global_api_server->subscribe_home_assistant_state(entity, attr,
+              [target](esphome::StringRef value){ target->publish_state(value.str()); });
+        };
+        auto number=[](auto *target, const char *entity, const char *attr){
+          api::global_api_server->subscribe_home_assistant_state(entity, attr,
+              [target](esphome::StringRef value){
+                target->publish_state(esphome::parse_number<float>(value.c_str()).value_or(NAN));
+              });
+        };
+        if(mask & (ELISA)){
+          text(id(elisa_rmv_json), "${elisa_rmv_entity}", "payload");
+        }
+        if(mask & (START | CLOCK)){
+          text(id(start_dashboard_json), "${start_dashboard_entity}", "payload");
+          number(id(dishwasher_program_progress), "sensor.geschirrspuler_programm_fortschritt", nullptr);
+        }
+        if(mask & (HOME)){
+          text(id(home_rooms_json), "${home_rooms_entity}", "payload");
+          text(id(energy_flow_json), "sensor.epaper_energy_flow", "payload");
+          number(id(sf800_pv1), "sensor.solarflow_800_pro_solar_power1", nullptr);
+          number(id(sf800_pv2), "sensor.solarflow_800_pro_solar_power2", nullptr);
+          number(id(sf800_pv3), "sensor.solarflow_800_pro_solar_power3", nullptr);
+          number(id(deye_pv1), "sensor.deye_m200g4_pv1_power", nullptr);
+          number(id(deye_pv2), "sensor.deye_m200g4_pv2_power", nullptr);
+          number(id(deye_pv3), "sensor.deye_m200g4_pv3_power", nullptr);
+          number(id(deye_pv4), "sensor.deye_m200g4_pv4_power", nullptr);
+          number(id(solar_offgrid), "${solar_offgrid_entity}", nullptr);
+          number(id(solar_house), "${solar_house_entity}", nullptr);
+        }
+        if(mask & (WEATHER)){
+          text(id(sunrise_time), "sensor.sun_next_rising", nullptr);
+          text(id(sunset_time), "sensor.sun_next_setting", nullptr);
+          text(id(epaper_weather_hourly), "sensor.maxim_epaper_wetter", "hourly_json");
+          text(id(weather_outdoor_humidity), "sensor.maxim_epaper_wetter", "outdoor_humidity");
+          text(id(weather_pressure), "sensor.maxim_epaper_wetter", "pressure");
+          text(id(weather_wind_speed), "sensor.maxim_epaper_wetter", "wind_speed");
+          text(id(weather_apparent_temperature), "sensor.maxim_epaper_wetter", "apparent_temperature");
+        }
+        if(mask & (MAXIM)){
+          text(id(epaper_learning_groups_json), "sensor.lerngruppen_${child_name}_${child_short}_json", "json");
+          text(id(epaper_homework_json), "sensor.mein_unterricht_${child_name}_${child_short}_json", "json");
+          text(id(maxim_calendar_json), "${maxim_calendar_entity}", "payload");
+          text(id(epaper_timetable_json), "sensor.stundenplan_${child_name}_${child_short}_json", "json");
+          text(id(sph_substitution_json), "sensor.vertretungsplan_${child_name}_${child_short}_json", "json");
+          text(id(kfg_teachers), "sensor.kfg_kollegium", "lehrer");
+          number(id(maxim_phone_level), "${maxim_phone_battery_entity}", nullptr);
+        }
+        if(mask & (WEATHER | MAXIM | CLOCK)){
+          text(id(epaper_weather_condition), "sensor.maxim_epaper_wetter", "condition");
+          text(id(weather_outdoor_temperature), "sensor.maxim_epaper_wetter", "outdoor_temperature");
+        }
+        if(mask & (WEATHER | MAXIM)){
+          text(id(epaper_weather_daily), "sensor.maxim_epaper_wetter", "daily_json");
+        }
+        std::string feeds;
+        if(mask & (START | CLOCK)) feeds+="start,";
+        if(mask & HOME) feeds+="home,";
+        if(mask & MAXIM) feeds+="maxim,";
+        if(mask & ELISA) feeds+="elisa,";
+        if(mask & WEATHER) feeds+="wetter,";
+        id(e1003_modules).publish_state(feeds);
+  - priority: -100
+    then:
     - delay: 12s
     - lambda: id(screensaver_waking)=false;
     - script.execute: screensaver_tick
@@ -204,6 +274,7 @@ psram:
   mode: octal
   speed: 80MHz
 api:
+  homeassistant_states: true
   encryption:
     key: !secret 'API'
   id: e1003

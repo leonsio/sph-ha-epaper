@@ -17,7 +17,14 @@ template:
   - trigger: time_pattern
     seconds: /5
     id: poll
+  - trigger: state
+    entity_id: sensor.epaper_datenbedarf
+    id: demand
   conditions:
+  - condition: template
+    value_template: >-
+      {% set demand = states('sensor.epaper_datenbedarf') %}
+      {{ demand in ['unknown','unavailable','legacy'] or 'home' in demand.split(',') }}
   - condition: template
     value_template: '{{ trigger.id != ''device_state'' or (trigger.event.data.entity_id | default('''')).split(''.'')[0]
       in [''light'', ''cover'', ''climate''] }}'

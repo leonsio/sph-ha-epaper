@@ -78,7 +78,7 @@ Zusätzlich zur gemeinsamen Einrichtung folgende Dateien unter `/config/esphome/
 - `screensaver_ui.h`, `it8951_native_gray4.h`, `epaper_home_ui.h`, `esp32_sleep_helpers.h`
 - `icons/` mit den lokalen Bilddateien laut [assets.yaml](packages/e1003/assets.yaml)
 
-Entity-Substitutionen in der Hauptdatei und weitere Sensoren in [homeassistant.yaml](packages/e1003/homeassistant.yaml) an die eigene Installation anpassen. Für Updates immer auch Pakete, Komponenten und Header übernehmen.
+Entity-Substitutionen in der Hauptdatei und weitere HA-Quellen in [core.yaml](packages/e1003/core.yaml) an die eigene Installation anpassen. Für Updates immer auch Pakete, Komponenten und Header übernehmen.
 
 ```sh
 esphome config sph-reterminal-e1003.yaml
@@ -91,11 +91,17 @@ Je nach aktivierten Ansichten die benötigten Pakete nach `/config/packages/` ko
 
 | Paket | Funktion |
 | --- | --- |
+| [epaper_modules_package.yaml](packages/epaper_modules_package.yaml) | Datenbedarf aller E1003-Displays |
 | [epaper_start_package.yaml](packages/epaper_start_package.yaml) | Start-Dashboard |
 | [epaper_home_package.yaml](packages/epaper_home_package.yaml) | Haussteuerung |
 | [epaper_energy_package.yaml](packages/epaper_energy_package.yaml) | Energiefluss |
 | [epaper_rmv_package.yaml](packages/epaper_rmv_package.yaml) | RMV-Abfahrten |
 | [epaper_maxim_termine_package.yaml](packages/epaper_maxim_termine_package.yaml) | Schultermine (optional) |
+
+**Datenabruf je Display**
+Nach Änderungen an den Navigationsschaltern startet das E1003 nach fünf Sekunden und Abschluss des laufenden Refreshs neu. Home umfasst Räume, Energie und Solar. Maxim benötigt auch Tageswetter. Die aktivierte Screensaver-Uhr nutzt Temperatur, Wetterzustand und das Start-Paket für Müll und Geräte.
+
+Damit auch Home Assistant ungenutzte Pakete pausiert, alle E1003 aktualisieren, `epaper_modules_package.yaml` und die verwendeten Pakete gemeinsam einspielen und HA neu starten. `sensor.epaper_datenbedarf` bündelt die Anforderungen aller verbundenen Displays. Die Diagnose-Entitäten müssen auf `e1003_datenmodule` enden (optionaler Zahlensuffix). Sind alle Displays offline, ist der Bedarf `idle`. Ohne erkannte Diagnose-Entitäten bleibt das bisherige Verhalten erhalten. Gemeinsame Quellen wie SPH, Wetter und Energiezähler laufen unabhängig weiter.
 
 Für interaktive Funktionen die benötigten ESPHome-Aktionen in Home Assistant zulassen.
 
@@ -108,7 +114,7 @@ Für interaktive Funktionen die benötigten ESPHome-Aktionen in Home Assistant z
 | Full Refresh bei Seitenwechsel | Aus |
 | Full Refresh Intervall | Aus |
 | Screensaver | Aus; Bild, digitale oder analoge Uhr |
-| Navigation | Hauptseiten einzeln ein-/ausblendbar |
+| Navigation | Hauptseiten und zugehörige HA-Abos ein-/ausschalten |
 
 Bilder im Format PNG, BMP oder Gray4 auf der SD-Karte ablegen. Details: [Screensaver-Anleitung](SCREEN_SAVER.md).
 
