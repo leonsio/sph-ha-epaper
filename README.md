@@ -103,6 +103,8 @@ Nach Änderungen an den Navigationsschaltern startet das E1003 nach fünf Sekund
 
 Damit auch Home Assistant ungenutzte Pakete pausiert, alle E1003 aktualisieren, `epaper_modules_package.yaml` und die verwendeten Pakete gemeinsam einspielen und HA neu starten. `sensor.epaper_datenbedarf` bündelt die Anforderungen aller verbundenen Displays. Die Diagnose-Entitäten müssen auf `e1003_datenmodule` enden (optionaler Zahlensuffix). Sind alle Displays offline, ist der Bedarf `idle`. Ohne erkannte Diagnose-Entitäten bleibt das bisherige Verhalten erhalten. Gemeinsame Quellen wie SPH, Wetter und Energiezähler laufen unabhängig weiter.
 
+Waste Collection Schedule 2.x und 3.x werden unterstützt. Kalender und Sensoren werden automatisch erkannt; bei mehreren Standorten können die Listen `waste_calendar_entities` und `waste_sensor_entities` im Start-Paket begrenzt werden.
+
 Für interaktive Funktionen die benötigten ESPHome-Aktionen in Home Assistant zulassen.
 
 ### Einstellungen in Home Assistant

@@ -35,7 +35,7 @@ struct {std::string state="cloudy";} epaper_weather_condition;
 struct {std::string state="14.0";} weather_outdoor_temperature;
 bool screensaver_clock_full=true;
 int screensaver_clock_part=0;
-int font_screensaver_clock=1,font_weather_condition=2,font_start_weather=3,font_small=4,ui_small=5,mdi_start_appliance=6;
+int font_screensaver_clock=1,font_weather_condition=2,font_start_weather=3,font_small=4,ui_small=5,mdi_start_appliance=6,mdi_start=7;
 int waste_rest_value=1,waste_bio_value=2,waste_papier_value=3,waste_gelb_value=4,waste_gruen_value=5;
 auto *waste_rest=&waste_rest_value,*waste_bio=&waste_bio_value,*waste_papier=&waste_papier_value,*waste_gelb=&waste_gelb_value,*waste_gruen=&waste_gruen_value;
 struct Display {
@@ -96,6 +96,11 @@ int main(){
   assert(it.digits==0 && it.prints==6 && it.xhigh<936 && it.yhigh<=220);
   assert((it.waste_centers==std::vector<int>{164,444}));
   assert((it.waste_icons==std::vector<int>{2,3}));
+  p.waste={"Benutzeralias","Paper & Cardboard","Glas"};
+  p.waste_types={{"Benutzeralias","paper"},{"Glas","glass"}};
+  it.reset();render();
+  assert((it.waste_icons==std::vector<int>{3,3}));
+  p.waste_types.clear();
   p.appliances={{"Geschirrspüler","Ein","22:52",40}};
   it.reset();screensaver_clock_part=9;render();
   assert(it.prints==4 && it.yhigh<=220);
