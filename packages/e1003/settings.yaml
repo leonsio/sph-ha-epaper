@@ -82,6 +82,7 @@ select:
     - lambda: |-
         esphome::global_preferences->sync();
         if(id(sd_photos).active())id(screensaver_stop).execute();
+    - script.execute: reload_module_imports
 switch:
 - platform: template
   id: cleanup_on_boot
@@ -123,6 +124,7 @@ switch:
         screensaver_enabled->update();esphome::global_preferences->sync();
         id(screensaver_switch).publish_state(true);
         id(sd_photos).activity();
+    - script.execute: reload_module_imports
     - script.execute: deep_sleep_idle
   turn_off_action:
     - lambda: |-
@@ -130,6 +132,7 @@ switch:
         screensaver_enabled->update();esphome::global_preferences->sync();
         id(screensaver_switch).publish_state(false);
     - script.execute: screensaver_stop
+    - script.execute: reload_module_imports
     - script.execute: deep_sleep_idle
 - platform: template
   id: deep_sleep_switch

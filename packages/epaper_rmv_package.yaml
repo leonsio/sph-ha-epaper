@@ -9,6 +9,14 @@ template:
         minutes: "/1"
       - trigger: homeassistant
         event: start
+      - trigger: state
+        entity_id: sensor.epaper_datenbedarf
+        id: demand
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set demand = states('sensor.epaper_datenbedarf') %}
+          {{ demand in ['unknown','unavailable','legacy'] or 'elisa' in demand.split(',') }}
     sensor:
       - name: Epaper Elisa RMV
         unique_id: epaper_elisa_rmv

@@ -1,0 +1,29 @@
+# One union for all E1003 displays. Keep the default entity ID suffix
+# e1003_datenmodule, including when HA prefixes the device name.
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+        id: startup
+      - trigger: event
+        event_type: event_template_reloaded
+        id: reload
+      - trigger: event
+        event_type: state_changed
+        id: changed
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.id != 'changed' or
+             trigger.event.data.entity_id is match('^sensor[.](.*_)?e1003_datenmodule(_[0-9]+)?$') }}
+    sensor:
+      - name: ePaper Datenbedarf
+        default_entity_id: sensor.epaper_datenbedarf
+        unique_id: epaper_datenbedarf
+        state: >-
+          {% set displays = states.sensor
+             | selectattr('entity_id', 'match', '^sensor[.](.*_)?e1003_datenmodule(_[0-9]+)?$')
+             | list %}
+          {% set feeds = (displays | map(attribute='state') | join(',')).split(',') %}
+          {% set active = ['start','home','maxim','elisa','wetter'] | select('in', feeds) | list %}
+          {{ 'legacy' if not displays else (active | join(',') or 'idle') }}

@@ -183,7 +183,14 @@ template:
         to: '9'
       - trigger: time_pattern
         minutes: '0'
+      - trigger: state
+        entity_id: sensor.epaper_datenbedarf
+        id: demand
     conditions:
+      - condition: template
+        value_template: >-
+          {% set demand = states('sensor.epaper_datenbedarf') %}
+          {{ demand in ['unknown','unavailable','legacy'] or 'home' in demand.split(',') }}
       - condition: template
         value_template: "{{ is_state('sensor.e1003_aktive_seite', '9') }}"
     sensor:
